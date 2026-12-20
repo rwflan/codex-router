@@ -111,10 +111,17 @@ function wrapper() {
   // blocks the heartbeat relaunch (see src/service-watchdog.mjs). Its stdio
   // goes to NUL, never to the router log: cmd.exe fails the router's own
   // `>> log` redirect below while a long-lived process still holds one open.
+  //
+  // `start` reports a program it cannot launch in a message box. The wrapper's
+  // window is hidden, so nobody can dismiss it: a relaunch that landed while a
+  // Node upgrade had removed node.exe hung there, before the watchdog existed,
+  // and blocked every later heartbeat. Run Node directly first, which only
+  // fails with an exit code, and leave so that the next heartbeat retries.
   const watchdog = path.join(SOURCE_ROOT, "src", "service-watchdog.mjs");
+  const node = cmdEscape(process.execPath);
   return `@echo off\r\nsetlocal DisableDelayedExpansion\r\n${Object.entries(variables)
     .map(([key, value]) => `set "${key}=${cmdEscape(value)}"`)
-    .join("\r\n")}\r\nstart "" /B "${cmdEscape(process.execPath)}" "${cmdEscape(watchdog)}" > nul 2>&1\r\n"${cmdEscape(process.execPath)}" "${cmdEscape(start)}" >> "${cmdEscape(LOG_PATH)}" 2>&1\r\n`;
+    .join("\r\n")}\r\n"${node}" --version > nul 2>&1 || exit /b 1\r\nstart "" /B "${node}" "${cmdEscape(watchdog)}" > nul 2>&1\r\n"${node}" "${cmdEscape(start)}" >> "${cmdEscape(LOG_PATH)}" 2>&1\r\n`;
 }
 
 // The scheduled task launches this script through

@@ -111,3 +111,13 @@ test("the wrapper never redirects the watchdog into the router log", () => {
   assert.match(routerLine, />>/);
   assert.ok(lines.indexOf(watchdog) < lines.indexOf(routerLine));
 });
+
+// `start` shows a message box for a missing program, which hangs the hidden
+// wrapper forever, so a Node that cannot run must end the wrapper before it.
+test("the wrapper exits before `start` when Node cannot run", () => {
+  const wrapper = execFileSync(process.execPath, [path.join(root, "src", "service-windows.mjs"), "render"], { encoding: "utf8" });
+  const lines = wrapper.split(/\r?\n/);
+  const probe = lines.findIndex((line) => line.endsWith('" --version > nul 2>&1 || exit /b 1'));
+  assert.notEqual(probe, -1, "the wrapper must check that Node runs");
+  assert.ok(probe < lines.findIndex((line) => line.startsWith("start ")));
+});
